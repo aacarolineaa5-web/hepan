@@ -1,0 +1,693 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>宿命之书 - 深度命理咨询生成器</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- 引入 html2canvas 用于生成图片 -->
+    <script src="https://html2canvas.hertzen.com/dist/html2canvas.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;500;600&family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=Monsieur+La+Doulaise&display=swap" rel="stylesheet">
+    <style>
+        /* --- 核心配色 --- */
+        :root {
+            --color-bg: #fff9f0; 
+            --color-card: #fffbf5;
+            --color-gold: #b08d55;
+            --color-gold-dim: #d4c5a9;
+            --color-text-main: #5c4d44;
+            --color-text-light: #8c8279;
+            --color-accent: #c27e88; 
+            
+            /* 马盘配色 */
+            --marx-male-color: #9f90a6; 
+            --marx-male-bg: #fdfbff;    
+            --marx-male-seal: #7e7085;  
+            
+            --marx-female-color: #c0a895; 
+            --marx-female-bg: #fffbf9;    
+            --marx-female-seal: #a68e7a;  
+        }
+
+        body {
+            background-color: var(--color-bg);
+            /* --- 背景调整：更淡、更疏松的菱格纹 --- */
+            background-image: 
+                linear-gradient(135deg, rgba(186, 160, 130, 0.04) 25%, transparent 25%, transparent 50%, rgba(186, 160, 130, 0.04) 50%, rgba(186, 160, 130, 0.04) 75%, transparent 75%, transparent),
+                linear-gradient(225deg, rgba(186, 160, 130, 0.04) 25%, transparent 25%, transparent 50%, rgba(186, 160, 130, 0.04) 50%, rgba(186, 160, 130, 0.04) 75%, transparent 75%, transparent);
+            background-size: 100px 100px; 
+            background-position: 0 0;
+            color: var(--color-text-main);
+            font-family: 'Cormorant Garamond', serif;
+            overflow-x: hidden;
+        }
+
+        h1, h2, h3, h4 { font-family: 'Cinzel', serif; letter-spacing: 0.08em; color: #463b32; }
+        .script-font { font-family: 'Monsieur La Doulaise', cursive; }
+
+        /* --- 编辑器样式 --- */
+        #input-layer {
+            position: fixed; inset: 0; background: #fff9f0; z-index: 100;
+            display: flex; flex-direction: column; 
+            overflow-y: auto; padding-bottom: 4rem;
+            /* 编辑器背景同步 */
+            background-image: 
+                linear-gradient(135deg, rgba(186, 160, 130, 0.04) 25%, transparent 25%, transparent 50%, rgba(186, 160, 130, 0.04) 50%, rgba(186, 160, 130, 0.04) 75%, transparent 75%, transparent),
+                linear-gradient(225deg, rgba(186, 160, 130, 0.04) 25%, transparent 25%, transparent 50%, rgba(186, 160, 130, 0.04) 50%, rgba(186, 160, 130, 0.04) 75%, transparent 75%, transparent);
+            background-size: 100px 100px; 
+        }
+        .editor-container { width: 100%; max-width: 1000px; margin: 0 auto; padding: 2rem; }
+        .editor-section {
+            background: #fff; border: 1px solid var(--color-gold-dim); 
+            padding: 1.5rem; margin-bottom: 2rem; border-radius: 4px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.02);
+        }
+        .editor-label {
+            display: block; font-family: 'Cinzel', serif; color: var(--color-gold); 
+            margin-bottom: 0.5rem; font-weight: bold;
+        }
+        .smart-paste-area {
+            width: 100%; height: 200px; padding: 1rem; 
+            border: 2px dashed var(--color-gold-dim); background: #fcfcfc;
+            color: #555; font-family: monospace; font-size: 0.9rem;
+            margin-bottom: 1rem; border-radius: 8px; resize: vertical;
+        }
+        .form-textarea {
+            width: 100%; min-height: 100px; padding: 0.8rem; 
+            border: 1px solid #e2e8f0; background: #fffbf5;
+            color: #4a3b32; font-size: 1rem; line-height: 1.6;
+            margin-bottom: 1rem; border-radius: 4px; resize: vertical;
+            font-family: 'Cormorant Garamond', serif;
+        }
+        .form-textarea:focus { outline: none; border-color: var(--color-gold); box-shadow: 0 0 0 2px rgba(176,141,85,0.1); }
+        .btn-primary {
+            background: linear-gradient(135deg, #b08d55 0%, #8a703d 100%);
+            color: #fff; font-family: 'Cinzel', serif; padding: 0.8rem 2rem; 
+            border: none; cursor: pointer; border-radius: 2px;
+            transition: all 0.3s; text-transform: uppercase; letter-spacing: 0.1em;
+        }
+        .btn-primary:hover { transform: translateY(-2px); box-shadow: 0 5px 15px rgba(176, 141, 85, 0.3); }
+        .editor-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; }
+        @media(max-width: 768px) { .editor-grid { grid-template-columns: 1fr; } }
+
+        /* --- 报告组件样式 & 大字体适配 --- */
+        
+        /* 1. 比较盘 */
+        .arch-card {
+            flex: 1; background: linear-gradient(180deg, #fffbf5 0%, #fcf9f4 100%);
+            border-top-left-radius: 120px; border-top-right-radius: 120px;
+            border-bottom-left-radius: 4px; border-bottom-right-radius: 4px;
+            border: 1px solid rgba(176, 141, 85, 0.2);
+            padding: 4rem 2rem 3rem 2rem; /* 左右padding稍微减小，给大字腾空间 */
+            position: relative;
+            box-shadow: 0 10px 40px -10px rgba(176, 141, 85, 0.1);
+            text-align: center;
+        }
+        .arch-card::before {
+            content: ''; position: absolute; top: 12px; left: 12px; right: 12px; bottom: 12px;
+            border: 1px solid var(--color-gold); border-top-left-radius: 110px; border-top-right-radius: 110px;
+            border-bottom-left-radius: 2px; border-bottom-right-radius: 2px; opacity: 0.4; pointer-events: none;
+        }
+        .arch-badge {
+            width: 70px; height: 70px; /* 徽章也稍微变大 */
+            background-color: #fff; border: 1px solid var(--color-gold); border-radius: 50%;
+            display: flex; align-items: center; justify-content: center; margin: -60px auto 1.5rem auto;
+            position: relative; z-index: 10; box-shadow: 0 4px 10px rgba(176, 141, 85, 0.15);
+            font-size: 2rem; /* 图标放大 */
+        }
+        .arch-badge::after { content: ''; position: absolute; top: 3px; left: 3px; right: 3px; bottom: 3px; border: 1px dotted var(--color-gold-dim); border-radius: 50%; }
+        .arch-title { font-family: 'Cinzel', serif; font-size: 1.4rem; letter-spacing: 0.2em; color: var(--color-text-main); margin-bottom: 0.5rem; display: block; font-weight: bold;}
+        .arch-subtitle { font-family: 'Cinzel', serif; font-size: 1rem; color: var(--color-gold); margin-bottom: 2rem; display: block; line-height: 1; letter-spacing: 0.2em; text-transform: uppercase; }
+        .arch-divider { width: 40px; height: 1px; background-color: var(--color-gold-dim); margin: 0 auto 2rem auto; position: relative; }
+        .arch-divider::after { content: '♦'; position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); background-color: #fcf9f4; padding: 0 5px; color: var(--color-gold); font-size: 10px; }
+
+        /* 2. 马盘 */
+        .letter-card { position: relative; background-color: #fff; padding: 0; box-shadow: 0 15px 35px rgba(0,0,0,0.05); overflow: hidden; border: 1px solid rgba(0,0,0,0.03); }
+        .letter-header { padding: 1.5rem 2rem; display: flex; justify-content: space-between; align-items: center; color: #fff; position: relative; border-bottom: 1px solid rgba(255,255,255,0.2); }
+        .letter-body { 
+            padding: 2.5rem 2rem 3.5rem 2rem; 
+            font-size: 2rem; /* 约 32px - 手机阅读大字号 */
+            line-height: 1.6; 
+            color: #5c4d44; 
+            background-image: repeating-linear-gradient(transparent, transparent 27px, rgba(176, 141, 85, 0.05) 28px); 
+            background-position: 0 10px; 
+        }
+        .wax-seal { width: 60px; height: 60px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-family: 'Monsieur La Doulaise', cursive; font-size: 2rem; color: rgba(255,255,255,0.95); box-shadow: 0 4px 10px rgba(0,0,0,0.1); border: 1px solid rgba(255,255,255,0.4); position: relative; }
+        .theme-male .letter-header { background-color: var(--marx-male-color); }
+        .theme-male .letter-body { background-color: var(--marx-male-bg); }
+        .theme-male .wax-seal { background-color: var(--marx-male-seal); }
+        .theme-female .letter-header { background-color: var(--marx-female-color); }
+        .theme-female .letter-body { background-color: var(--marx-female-bg); }
+        .theme-female .wax-seal { background-color: var(--marx-female-seal); }
+        .letter-title { font-family: 'Cinzel', serif; letter-spacing: 0.1em; font-size: 1.4rem; text-transform: uppercase; text-shadow: 0 1px 2px rgba(0,0,0,0.05); }
+        .letter-subtitle { font-family: 'Cormorant Garamond', serif; font-style: italic; opacity: 0.9; font-size: 1.1rem; }
+
+        /* 3. 爱的课题 (组合盘) */
+        .composite-box {
+            padding: 1.5rem;
+            border-bottom: 1px solid rgba(176, 141, 85, 0.15);
+            display: flex;
+            gap: 1.5rem;
+            align-items: flex-start;
+        }
+        .composite-box:last-child { border-bottom: none; }
+        .composite-icon {
+            font-size: 2.5rem; /* 图标放大 */
+            color: var(--color-gold);
+            min-width: 60px;
+            text-align: center;
+            padding-top: 0.2rem;
+            opacity: 0.8;
+        }
+        .composite-text {
+            color: #5c4d44;
+            font-weight: 300;
+            line-height: 1.6;
+            text-align: justify;
+            font-size: 2rem; /* 约 32px */
+        }
+
+        /* 4. 发展趋势 (时空盘) */
+        .spacetime-card {
+            background-color: #fdfcfb;
+            background-image: radial-gradient(circle at 50% 0%, rgba(255,250,240,1) 0%, rgba(253,252,251,1) 100%);
+            border: 3px double #dcd0c0;
+            border-radius: 50% 50% 0 0 / 10% 10% 0 0;
+            padding: 4rem 2.5rem;
+            position: relative;
+            box-shadow: 0 10px 30px -5px rgba(0,0,0,0.05);
+            text-align: center;
+        }
+        .st-star { position: absolute; color: var(--color-gold); font-size: 1.5rem; opacity: 0.4; }
+        .st-star.s1 { top: 20px; left: 20%; animation: twinkle 3s infinite; }
+        .st-star.s2 { top: 40px; right: 20%; animation: twinkle 4s infinite 1s; }
+        .st-star.s3 { top: 15px; left: 50%; font-size: 1rem; animation: twinkle 5s infinite 0.5s; }
+        @keyframes twinkle { 0%, 100% { opacity: 0.2; transform: scale(0.8); } 50% { opacity: 0.6; transform: scale(1.1); } }
+
+        /* 5. 正缘特质 - 信纸 */
+        .truelove-envelope-wrapper {
+            position: relative;
+            margin-top: 3rem;
+            padding-top: 40px; 
+            max-width: 800px;
+            margin-left: auto;
+            margin-right: auto;
+        }
+        .truelove-envelope-bg {
+            position: absolute;
+            top: 40px; left: 0; right: 0; bottom: -20px;
+            background-color: #f2e6e6; 
+            border-radius: 4px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.08);
+            z-index: 0;
+        }
+        .truelove-flap-shape {
+            position: absolute;
+            top: -20px; left: 0; right: 0;
+            height: 100px;
+            background-color: #e4d0d0; 
+            clip-path: polygon(0 100%, 50% 0, 100% 100%);
+            z-index: 0;
+        }
+        .truelove-paper {
+            position: relative;
+            background-color: #fffef2; 
+            /* 横线间距加大，匹配 32px 字号 */
+            background-image: repeating-linear-gradient(
+                transparent,
+                transparent 3.75rem,
+                #e6d5c5 3.75rem, 
+                #e6d5c5 3.8rem
+            );
+            width: 92%;
+            margin: 0 auto;
+            padding: 5rem 2rem 4rem 2rem; 
+            box-shadow: 0 -5px 15px rgba(0,0,0,0.05), inset 0 0 40px rgba(186, 160, 130, 0.1); 
+            z-index: 2;
+            border-radius: 2px;
+            min-height: 250px;
+        }
+        .truelove-seal {
+            position: absolute; top: -30px; left: 50%; transform: translateX(-50%);
+            width: 60px; height: 60px;
+            background-color: #cca4a9; border: 2px solid #fff; border-radius: 50%;
+            display: flex; align-items: center; justify-content: center;
+            color: #fff; font-family: 'Monsieur La Doulaise', cursive; font-size: 2rem;
+            box-shadow: 0 4px 8px rgba(0,0,0,0.15); z-index: 3;
+        }
+        .truelove-title {
+            font-family: 'Cinzel', serif;
+            color: #b08d55;
+            text-align: center;
+            margin-bottom: 2rem; 
+            font-size: 1.5rem;
+            font-weight: bold;
+            letter-spacing: 0.1em;
+            margin-top: 0.5rem;
+            text-shadow: 0 1px 0 #fff; 
+            background-color: rgba(255,254,242,0.9); 
+            display: inline-block;
+            padding: 0 1rem;
+            position: relative;
+            left: 50%;
+            transform: translateX(-50%);
+        }
+        .truelove-content { 
+            font-family: 'Cormorant Garamond', serif; 
+            font-size: 2rem; /* 32px */
+            font-weight: 500;
+            color: #5e4b40; 
+            line-height: 3.8rem; /* 对齐横线 */
+            text-align: justify;
+            letter-spacing: 0.02em;
+            margin-top: -0.6rem; /* 微调 */
+        }
+
+        /* 通用 */
+        .divider-line { display: flex; align-items: center; justify-content: center; margin: 3.5rem 0; color: var(--color-gold); font-size: 1.4rem; }
+        .divider-line::before, .divider-line::after { content: ''; height: 1px; background: linear-gradient(90deg, transparent, var(--color-gold-dim), transparent); flex: 1; margin: 0 20px; }
+        .divider-icon { font-size: 1.2rem; color: var(--color-gold); padding: 0 10px; }
+        .section-card { background-color: var(--color-section-bg-1); border: 1px solid #f0e6d8; padding: 3rem; position: relative; }
+        
+        /* 移动端字体增强 - 针对手机阅读优化 */
+        .text-reading { 
+            font-size: 2rem; /* 32px */
+            line-height: 1.6; 
+            font-weight: 400;
+        }
+        /* 相位列表字体 */
+        .aspect-title { font-size: 1.8rem; }
+        .aspect-desc { font-size: 2rem; line-height: 1.6; }
+        
+        /* 大屏微调 */
+        @media (min-width: 768px) {
+            .text-reading { font-size: 1.25rem; line-height: 2; } /* 桌面端反而可以小一点精致点 */
+            .truelove-content { font-size: 1.3rem; line-height: 3.45rem; }
+            /* 桌面端需要重置背景以匹配较小的行高 */
+            .truelove-paper {
+                background-image: repeating-linear-gradient(
+                    transparent,
+                    transparent 3.4rem,
+                    #e6d5c5 3.4rem, 
+                    #e6d5c5 3.45rem
+                );
+            }
+            .aspect-title { font-size: 1.25rem; }
+            .aspect-desc { font-size: 1.1rem; }
+            .composite-text { font-size: 1.15rem; }
+            .letter-body { font-size: 1.15rem; }
+        }
+    </style>
+</head>
+<body class="pb-20">
+
+    <!-- 编辑器 -->
+    <div id="input-layer">
+        <div class="editor-container">
+            <div class="text-center mb-8">
+                <h1 class="text-4xl text-[#463b32] font-serif mb-2">宿命之书 · 文案生成器</h1>
+                <p class="text-[#b08d55] italic">智能解析 & 手动修订</p>
+            </div>
+
+            <div class="editor-section">
+                <label class="editor-label">第一步：粘贴完整文案</label>
+                <textarea id="raw-input" class="smart-paste-area" placeholder="在此粘贴文案...&#10;注意：&#10;1. 大标题（如“比较盘”）需在行首&#10;2. 相位（如“金月拱”）需在行首&#10;3. 男女视角（如“男生”）需在行首"></textarea>
+                <div class="flex justify-end">
+                    <button class="btn-primary" onclick="parseRawText()">✦ 智能解析填入 ✦</button>
+                </div>
+            </div>
+
+            <div class="editor-section">
+                <label class="editor-label mb-6 border-b border-[#e6dace] pb-2">第二步：检查与修订</label>
+                
+                <h3 class="text-[#b08d55] font-serif mb-4">I. 初期互动的缘分吸引 (比较盘)</h3>
+                <div class="editor-grid">
+                    <div><label class="text-xs uppercase text-gray-500">男方视角</label><textarea id="input-synastry-male" class="form-textarea"></textarea></div>
+                    <div><label class="text-xs uppercase text-gray-500">女方视角</label><textarea id="input-synastry-female" class="form-textarea"></textarea></div>
+                </div>
+                <div><label class="text-xs uppercase text-gray-500">∞ 相位</label><textarea id="input-synastry-aspects" class="form-textarea"></textarea></div>
+
+                <h3 class="text-[#b08d55] font-serif mb-4 mt-6">II. 恋爱中的你们 (马盘)</h3>
+                <div class="editor-grid">
+                    <div><label class="text-xs uppercase text-gray-500">男方心境</label><textarea id="input-marx-male" class="form-textarea"></textarea></div>
+                    <div><label class="text-xs uppercase text-gray-500">女方心境</label><textarea id="input-marx-female" class="form-textarea"></textarea></div>
+                </div>
+
+                <h3 class="text-[#b08d55] font-serif mb-4 mt-6">III. 爱的课题 (组合盘)</h3>
+                <div class="text-xs text-gray-500 mb-1">“太阳落XX宫”等标题将自动转为图标。</div>
+                <textarea id="input-composite" class="form-textarea h-32"></textarea>
+
+                <h3 class="text-[#b08d55] font-serif mb-4 mt-6">IV. 发展趋势 (时空盘)</h3>
+                <textarea id="input-spacetime" class="form-textarea h-32"></textarea>
+
+                <h3 class="text-[#b08d55] font-serif mb-4 mt-6">IV-II. 男生的正缘特质/喜好</h3>
+                <textarea id="input-truelove" class="form-textarea h-32"></textarea>
+
+                <h3 class="text-[#b08d55] font-serif mb-4 mt-6">V. 2026流年 (推运)</h3>
+                <textarea id="input-transits" class="form-textarea h-40"></textarea>
+            </div>
+
+            <div class="text-center pb-20">
+                <button class="btn-primary" style="padding: 1rem 4rem; font-size: 1.2rem;" onclick="renderReport()">生成最终报告</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 报告预览 -->
+    <div id="report-layer" style="display:none;">
+        <!-- 主要内容容器，用于截图 -->
+        <div id="capture-area" class="pb-10" style="background-color: #fff9f0; background-image: linear-gradient(135deg, rgba(186, 160, 130, 0.04) 25%, transparent 25%, transparent 50%, rgba(186, 160, 130, 0.04) 50%, rgba(186, 160, 130, 0.04) 75%, transparent 75%, transparent), linear-gradient(225deg, rgba(186, 160, 130, 0.04) 25%, transparent 25%, transparent 50%, rgba(186, 160, 130, 0.04) 50%, rgba(186, 160, 130, 0.04) 75%, transparent 75%, transparent); background-size: 100px 100px;"> 
+            <div class="zodiac-bg"></div>
+
+            <header class="text-center py-20 px-4 relative">
+                <div class="relative z-10 max-w-3xl mx-auto">
+                    <span class="script-font text-6xl text-[#b08d55] opacity-90 block mb-6 transform -rotate-2">Amour et Destin</span>
+                    <span class="block text-xl text-[#b08d55] font-serif tracking-[0.5em] mb-6 opacity-80">爱与命运</span>
+                    <h1 class="text-5xl md:text-7xl mb-4 text-[#463b32] font-normal tracking-widest uppercase border-b border-[#d4c5a9] inline-block pb-6 px-10">宿命之书</h1>
+                    <p class="text-sm md:text-base text-[#5c4d44] tracking-[0.3em] mb-8 font-serif opacity-90">深度命理咨商 <span class="text-[#b08d55] mx-1">·</span> 知凡独家定制</p>
+                    <p class="text-xl italic text-[#8c8279] font-light max-w-lg mx-auto leading-relaxed mt-4">
+                        <span class="text-[#b08d55] text-2xl mr-2">❦</span>
+                        “爱是宿命的交响，我们在星辰的注视下相遇。”
+                    </p>
+                </div>
+            </header>
+
+            <main class="max-w-6xl mx-auto px-4 md:px-6">
+                
+                <!-- Synastry -->
+                <section id="section-synastry" class="mb-32">
+                    <div class="divider-line"><span class="divider-icon">✦</span><span class="font-serif italic px-6 text-[#5c4d44] text-3xl">初期互动的缘分吸引</span><span class="divider-icon">✦</span></div>
+                    <div class="grid grid-cols-2 gap-4 md:gap-16 mb-20 items-stretch">
+                        <div class="arch-card">
+                            <div class="arch-badge"><span class="text-2xl text-[#b08d55]">☿</span></div>
+                            <span class="arch-subtitle">MALE</span><h3 class="arch-title">男方视角</h3><div class="arch-divider"></div>
+                            <p id="output-synastry-male" class="text-reading text-[#5c4d44] text-justify font-light px-2 whitespace-pre-line"></p>
+                        </div>
+                        <div class="arch-card">
+                            <div class="arch-badge" style="border-color: var(--color-accent);"><span class="text-2xl text-[#c27e88]">♂</span></div>
+                            <span class="arch-subtitle" style="color: var(--color-accent);">FEMALE</span><h3 class="arch-title">女方视角</h3><div class="arch-divider"></div>
+                            <p id="output-synastry-female" class="text-reading text-[#5c4d44] text-justify font-light px-2 whitespace-pre-line"></p>
+                        </div>
+                    </div>
+                    <div class="bg-[#fffbf5] border-y-4 border-double border-[#e6dace] p-8 md:p-12 relative">
+                        <div class="absolute top-0 left-1/2 -translate-x-1/2 -translate-y-1/2 bg-[#fffbf5] px-6 text-[#b08d55] text-4xl font-serif">∞</div>
+                        <div id="output-aspects-list" class="grid grid-cols-1 md:grid-cols-2 gap-x-16 gap-y-8"></div>
+                    </div>
+                </section>
+
+                <!-- Marx -->
+                <section id="section-marx" class="mb-32">
+                    <div class="divider-line"><span class="divider-icon">✦</span><span class="font-serif italic px-6 text-[#5c4d44] text-3xl">恋爱中的你们</span><span class="divider-icon">✦</span></div>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-8 md:gap-12">
+                        <div class="letter-card theme-male">
+                            <div class="letter-header"><div><h3 class="letter-title">男方心境</h3><span class="letter-subtitle">L'Ombre</span></div><div class="wax-seal">M</div></div>
+                            <div id="output-marx-male" class="letter-body text-reading text-justify whitespace-pre-line"></div>
+                        </div>
+                        <div class="letter-card theme-female">
+                            <div class="letter-header"><div><h3 class="letter-title">女方心境</h3><span class="letter-subtitle">Le Miroir</span></div><div class="wax-seal">F</div></div>
+                            <div id="output-marx-female" class="letter-body text-reading text-justify whitespace-pre-line"></div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Composite -->
+                <section id="section-composite" class="mb-32">
+                    <div class="bg-[#fffbf5] border-y-4 border-double border-[#e6dace] p-8 md:p-12 relative">
+                        <div class="absolute top-0 left-1/2 -translate-x-1/2 -translate-y-1/2 bg-[#fffbf5] px-6 text-[#b08d55] text-3xl font-serif tracking-widest">爱的课题</div>
+                        <div id="output-composite-list" class="grid grid-cols-1 md:grid-cols-2 gap-x-12 gap-y-10 mt-8"></div>
+                    </div>
+                </section>
+
+                <!-- SpaceTime -->
+                <section id="section-spacetime" class="mb-16">
+                     <div class="divider-line"><span class="divider-icon">✦</span><span class="font-serif italic px-6 text-[#5c4d44] text-3xl">发展趋势</span><span class="divider-icon">✦</span></div>
+                     <div class="spacetime-card">
+                        <div class="st-star s1">✦</div><div class="st-star s2">✦</div><div class="st-star s3">✦</div>
+                        <div id="output-spacetime" class="text-reading text-[#5c4d44] font-light text-justify whitespace-pre-line"></div>
+                     </div>
+                </section>
+
+                <!-- True Love - Opened Envelope Style -->
+                <section id="section-truelove" class="mb-32">
+                    <div class="truelove-envelope-wrapper">
+                        <!-- Background shape representing envelope body -->
+                        <div class="truelove-envelope-bg"></div>
+                        <!-- Top triangle flap open -->
+                        <div class="truelove-flap-shape"></div>
+                        
+                        <!-- The Paper -->
+                        <div class="truelove-paper">
+                            <div class="truelove-seal">❤</div>
+                            <h4 class="truelove-title">爱神契约 · 正缘特质</h4>
+                            <div id="output-truelove" class="truelove-content"></div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Transits -->
+                <section id="section-transits" class="mb-32">
+                     <div class="divider-line"><span class="divider-icon">✦</span><span class="font-serif italic px-6 text-[#5c4d44] text-3xl">2026流年</span><span class="divider-icon">✦</span></div>
+                    <div class="relative py-12 px-4" id="output-transits-timeline">
+                        <div class="absolute left-8 md:left-[4.5rem] top-0 bottom-0 w-px bg-gradient-to-b from-[#d4c5a9] to-transparent"></div>
+                    </div>
+                </section>
+
+                <footer class="text-center py-20 border-t border-[#d4c5a9] mt-12 bg-[#fffbf5]">
+                    <span class="block script-font text-5xl text-[#b08d55] mb-6">Fin</span>
+                    <p class="text-[#8c8279] text-xs tracking-[0.4em] uppercase">Love is an eternal journey</p>
+                </footer>
+            </main>
+        </div>
+        
+        <!-- 操作按钮组 -->
+        <div style="position: fixed; bottom: 30px; right: 30px; display: flex; gap: 10px; z-index: 50;">
+            <button onclick="downloadReport()" style="padding: 12px 24px; background: #b08d55; color: #fff; border-radius: 4px; border:none; cursor: pointer; font-family:serif; letter-spacing: 1px; box-shadow: 0 5px 15px rgba(176,141,85,0.4);">下载完整长图</button>
+            <button onclick="showEditor()" style="padding: 12px 24px; background: #333; color: #fff; border-radius: 4px; border:none; cursor: pointer; font-family:serif; letter-spacing: 1px; box-shadow: 0 5px 15px rgba(0,0,0,0.2);">返回编辑</button>
+        </div>
+    </div>
+
+    <script>
+        function showEditor() {
+            document.getElementById('input-layer').style.display = 'flex';
+            document.getElementById('report-layer').style.display = 'none';
+            window.scrollTo(0, 0);
+        }
+
+        // --- 核心解析逻辑 ---
+        function parseRawText() {
+            const raw = document.getElementById('raw-input').value;
+            if(!raw.trim()) { alert("请先粘贴文案！"); return; }
+            
+            const btn = document.querySelector('.btn-primary');
+            const originalText = btn.innerText;
+            btn.innerText = "正在解析...";
+
+            setTimeout(() => {
+                try {
+                    const parsedData = {
+                        synastry: { male: "", female: "", aspects: "" },
+                        marx: { male: "", female: "" },
+                        composite: "", spacetime: "", truelove: "", transits: ""
+                    };
+
+                    let currentSection = null;
+                    let subState = null;
+
+                    const lines = raw.split('\n');
+
+                    lines.forEach(line => {
+                        const l = line.trim();
+                        if (!l) return;
+
+                        let isHeaderLine = false;
+                        if (/^比较盘/.test(l)) { currentSection = 'synastry'; subState = null; isHeaderLine = true; }
+                        else if (/^马盘/.test(l)) { currentSection = 'marx'; subState = null; isHeaderLine = true; }
+                        else if (/^组合盘/.test(l)) { currentSection = 'composite'; isHeaderLine = true; }
+                        else if (/^时空盘/.test(l)) { currentSection = 'spacetime'; isHeaderLine = true; }
+                        else if (/^男喜欢的女生类型|^男生的正缘特质|^正缘/.test(l)) { currentSection = 'truelove'; isHeaderLine = true; }
+                        else if (/^推运|^流年|^二人推运/.test(l)) { currentSection = 'transits'; isHeaderLine = true; }
+
+                        if (isHeaderLine) return;
+
+                        if (currentSection === 'synastry') {
+                            if (/^男生|^男方|^男[:：]|^Lui[:：]/.test(l)) { subState = 'male'; }
+                            else if (/^女生|^女方|^女[:：]|^Elle[:：]/.test(l)) { subState = 'female'; }
+                            else if (/^.{1,6}[拱合刑冲六]/.test(l)) { subState = 'aspects'; }
+
+                            if (subState === 'male') parsedData.synastry.male += l + "\n";
+                            else if (subState === 'female') parsedData.synastry.female += l + "\n";
+                            else if (subState === 'aspects') parsedData.synastry.aspects += l + "\n";
+                            else parsedData.synastry.male += l + "\n"; 
+                        }
+                        else if (currentSection === 'marx') {
+                            if (/^男生|^男方|^男[:：]/.test(l) || l.includes("男生月亮")) { subState = 'male'; }
+                            else if (/^女生|^女方|^女[:：]/.test(l) || l.includes("女生月亮")) { subState = 'female'; }
+                            
+                            if (subState === 'male') parsedData.marx.male += l + "\n";
+                            else if (subState === 'female') parsedData.marx.female += l + "\n";
+                            else parsedData.marx.male += l + "\n";
+                        }
+                        else if (currentSection === 'composite') { parsedData.composite += l + "\n"; }
+                        else if (currentSection === 'spacetime') { parsedData.spacetime += l + "\n"; }
+                        else if (currentSection === 'truelove') { parsedData.truelove += l + "\n"; }
+                        else if (currentSection === 'transits') { parsedData.transits += l + "\n"; }
+                    });
+
+                    document.getElementById('input-synastry-male').value = parsedData.synastry.male.trim();
+                    document.getElementById('input-synastry-female').value = parsedData.synastry.female.trim();
+                    document.getElementById('input-synastry-aspects').value = parsedData.synastry.aspects.trim();
+                    document.getElementById('input-marx-male').value = parsedData.marx.male.trim();
+                    document.getElementById('input-marx-female').value = parsedData.marx.female.trim();
+                    document.getElementById('input-composite').value = parsedData.composite.trim();
+                    document.getElementById('input-spacetime').value = parsedData.spacetime.trim();
+                    document.getElementById('input-truelove').value = parsedData.truelove.trim();
+                    document.getElementById('input-transits').value = parsedData.transits.trim();
+
+                    alert("✅ 解析完成！");
+
+                } catch (e) {
+                    console.error(e);
+                    alert("❌ 解析错误，请检查。");
+                } finally {
+                    btn.innerText = originalText;
+                }
+            }, 300);
+        }
+
+        // --- 渲染逻辑 ---
+        function renderReport() {
+            document.getElementById('input-layer').style.display = 'none';
+            document.getElementById('report-layer').style.display = 'block';
+            window.scrollTo(0, 0);
+
+            // Synastry
+            document.getElementById('output-synastry-male').innerText = document.getElementById('input-synastry-male').value || "暂无";
+            document.getElementById('output-synastry-female').innerText = document.getElementById('input-synastry-female').value || "暂无";
+            const aspectsRaw = document.getElementById('input-synastry-aspects').value;
+            const aspectList = document.getElementById('output-aspects-list');
+            aspectList.innerHTML = "";
+            aspectsRaw.split('\n').forEach(line => {
+                if(!line.trim()) return;
+                const parts = line.split(/[。.]/);
+                let title = parts[0]; let desc = parts.slice(1).join('。');
+                if(parts.length===1 && line.length>5) { title=line.substring(0,4); desc=line.substring(4); }
+                const div = document.createElement('div'); div.className = "group";
+                div.innerHTML = `<div class="flex items-center gap-3 mb-2"><span class="w-2 h-2 rotate-45 bg-[#b08d55] opacity-50"></span><strong class="text-xl text-[#463b32] tracking-wide font-medium aspect-title">${title}</strong></div><p class="text-reading text-[#8c8279] font-light leading-relaxed pl-5 aspect-desc">${desc}</p>`;
+                aspectList.appendChild(div);
+            });
+
+            // Marx
+            document.getElementById('output-marx-male').innerText = document.getElementById('input-marx-male').value || "暂无";
+            document.getElementById('output-marx-female').innerText = document.getElementById('input-marx-female').value || "暂无";
+
+            // Composite
+            const compositeRaw = document.getElementById('input-composite').value;
+            const compList = document.getElementById('output-composite-list');
+            compList.innerHTML = "";
+            
+            const planetSymbols = {
+                '太阳': '☉', '月亮': '☽', '金星': '♀', '水星': '☿', '火星': '♂', 
+                '木星': '♃', '土星': '♄', '天王': '♅', '海王': '♆', '冥王': '♇', '北交': '☊'
+            };
+
+            compositeRaw.split('\n').forEach(line => {
+                const l = line.trim();
+                if(!l) return;
+                let icon = '✦'; 
+                let content = l;
+                for (const [key, symbol] of Object.entries(planetSymbols)) {
+                    if (l.includes(key)) {
+                        icon = symbol;
+                        const regex = new RegExp(`^.*?${key}.*?[。．.\\s]`);
+                        const match = l.match(regex);
+                        if (match) { content = l.substring(match[0].length).trim(); } 
+                        else if (l.length < 15) { content = l.replace(new RegExp(`^.*?${key}[^\\s]*`), "").trim(); }
+                        break; 
+                    }
+                }
+                if (content.length > 0) {
+                    const div = document.createElement('div'); div.className = "composite-box";
+                    div.innerHTML = `<div class="composite-icon">${icon}</div><div class="composite-text text-reading">${content}</div>`;
+                    compList.appendChild(div);
+                }
+            });
+
+            // SpaceTime & TrueLove
+            document.getElementById('output-spacetime').innerText = document.getElementById('input-spacetime').value || "暂无";
+            const trueloveText = document.getElementById('input-truelove').value;
+            if (trueloveText && trueloveText.trim() !== "") {
+                document.getElementById('section-truelove').style.display = 'block';
+                document.getElementById('output-truelove').innerText = trueloveText;
+            } else { document.getElementById('section-truelove').style.display = 'none'; }
+
+            // Transits
+            const transitsRaw = document.getElementById('input-transits').value;
+            const timeline = document.getElementById('output-transits-timeline');
+            while(timeline.children.length > 1) timeline.removeChild(timeline.lastChild);
+            let dateBuffer = ""; let contentBuffer = "";
+            
+            const flushItem = () => {
+                if(dateBuffer) {
+                    const wrapper = document.createElement('div'); 
+                    // Modified grid to [auto_1fr] for "Left Date, Right Text" layout
+                    wrapper.className = "relative z-10 mb-12 grid grid-cols-[100px_1fr] md:grid-cols-[140px_1fr] gap-6 items-start";
+                    
+                    const dateHTML = `
+                        <div class="flex flex-col items-end">
+                            <div class="bg-[#b08d55] text-white w-24 md:w-32 py-2 text-center text-sm tracking-widest font-serif rounded-sm shadow-lg z-20 ring-4 ring-[#fff9f0] text-lg">
+                                ${dateBuffer}
+                            </div>
+                        </div>
+                    `;
+                    
+                    let contentLines = contentBuffer.trim().split('\n');
+                    let header = ""; let body = "";
+                    if (contentLines.length > 0 && contentLines[0].length < 20 && (contentLines[0].includes("流月") || contentLines[0].includes("本月") || contentLines[0].includes("星"))) {
+                        header = contentLines[0]; body = contentLines.slice(1).join('\n');
+                    } else { body = contentBuffer.trim(); }
+                    
+                    let textHTML = `
+                        <div class="text-left pt-1 bg-white/60 p-4 rounded-r-md border-l-4 border-[#b08d55]">
+                            ${header ? `<h4 class="text-xl font-serif text-[#b08d55] mb-2 font-bold">${header}</h4>` : ''}
+                            <p class="text-reading text-[#8c8279] font-light leading-relaxed whitespace-pre-line">${body}</p>
+                        </div>
+                    `;
+                    
+                    wrapper.innerHTML = dateHTML + textHTML;
+                    timeline.appendChild(wrapper);
+                }
+            };
+            transitsRaw.split('\n').forEach(line => {
+                line = line.trim();
+                if(line.match(/^\d{4}[\/\-]\d{1,2}|^\d{1,2}[\/\-]\d{1,2}|^\d{1,2}月/)) { 
+                    flushItem(); dateBuffer = line; contentBuffer = "";
+                } else { contentBuffer += line + "\n"; }
+            });
+            flushItem();
+        }
+
+        // --- 生成图片下载 ---
+        function downloadReport() {
+            const captureArea = document.getElementById('capture-area');
+            const btn = document.querySelector('button[onclick="downloadReport()"]');
+            btn.innerText = "生成中...";
+            
+            html2canvas(captureArea, {
+                useCORS: true, // 允许跨域图片
+                scale: 2, // 提高清晰度
+                backgroundColor: '#fff9f0' // 确保背景色
+            }).then(canvas => {
+                const link = document.createElement('a');
+                link.download = '宿命之书_命理报告.png';
+                link.href = canvas.toDataURL();
+                link.click();
+                btn.innerText = "下载完整长图";
+            }).catch(err => {
+                console.error(err);
+                alert("生成图片失败，请尝试截屏保存。");
+                btn.innerText = "下载完整长图";
+            });
+        }
+    </script>
+</body>
+</html>
